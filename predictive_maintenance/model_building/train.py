@@ -137,11 +137,17 @@ with mlflow.start_run(run_name="xgboost-gridsearch"):
     best_model = grid_search.best_estimator_
 
     threshold = 0.45
+    y_train_pred = (best_model.predict_proba(Xtrain)[:, 1] >= threshold).astype(int)
+    train_report = classification_report(ytrain, y_train_pred, output_dict=True)
+    
     y_pred = (best_model.predict_proba(Xtest)[:, 1] >= threshold).astype(int)
-
     report = classification_report(ytest, y_pred, output_dict=True)
 
     mlflow.log_metrics({
+        "train_accuracy": train_report["accuracy"],
+        "train_precision": train_report["1"]["precision"],
+        "train_recall": train_report["1"]["recall"],
+        "train_f1": train_report["1"]["f1-score"],
         "test_accuracy": report["accuracy"],
         "test_precision": report["1"]["precision"],
         "test_recall": report["1"]["recall"],
