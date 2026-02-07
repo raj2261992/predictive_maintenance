@@ -1,3 +1,4 @@
+%%writefile predictive_maintenance/model_building/train.py
 # =========================================================
 # Imports
 # =========================================================
@@ -16,25 +17,48 @@ from sklearn.metrics import classification_report
 from huggingface_hub import HfApi, create_repo, hf_hub_download
 from huggingface_hub.utils import RepositoryNotFoundError
 
+from mlflow.tracking import MlflowClient
+
 
 # =========================================================
-# MLflow Remote Tracking Setup (SERVER BASED)
+# ENV VALIDATION
 # =========================================================
+HF_TOKEN = os.getenv("HF_TOKEN")
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI")
 
+if not HF_TOKEN:
+    raise ValueError("HF_TOKEN not set")
+
 if not MLFLOW_TRACKING_URI:
-    raise ValueError("MLFLOW_TRACKING_URI environment variable not set")
+    raise ValueError("MLFLOW_TRACKING_URI not set")
 
+print(f"Using MLflow Server: {MLFLOW_TRACKING_URI}")
+
+
+# =========================================================
+# MLflow Remote Setup
+# =========================================================
 mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-mlflow.set_experiment("predictive-maintenance-engine-condition")
 
-print(f"MLflow logging to remote server: {MLFLOW_TRACKING_URI}")
+EXPERIMENT_NAME = "predictive-maintenance-engine-condition"
+
+client = MlflowClient()
+
+experiment = client.get_experiment_by_name(EXPERIMENT_NAME)
+if experiment is None:
+    experiment_id = client.create_experiment(EXPERIMENT_NAME)
+else:
+    experiment_id = experiment.experiment_id
+
+mlflow.set_experiment(EXPERIMENT_NAME)
+
+print(f"MLflow Experiment ID: {experiment_id}")
 
 
 # =========================================================
 # Hugging Face API
 # =========================================================
-api = HfApi(token=os.getenv("HF_TOKEN"))
+api = HfApi(token=HF_TOKEN)
 
 
 # =========================================================
@@ -49,11 +73,15 @@ ytest  = pd.read_csv(hf_hub_download(repo_id=DATASET_REPO, filename="y_test.csv"
 
 
 # =========================================================
-# Feature Definitions
+# Features
 # =========================================================
 required_columns = [
-    "Engine rpm", "Lub oil pressure", "Fuel pressure",
-    "Coolant pressure", "lub oil temp", "Coolant temp"
+    "Engine rpm",
+    "Lub oil pressure",
+    "Fuel pressure",
+    "Coolant pressure",
+    "lub oil temp",
+    "Coolant temp"
 ]
 
 target_column = "Engine Condition"
@@ -96,6 +124,12 @@ model_pipeline = make_pipeline(preprocessor, xgb_model)
 # =========================================================
 with mlflow.start_run():
 
+    mlflow.set_tags({
+        "project": "predictive-maintenance",
+        "framework": "xgboost",
+        "source": "github-actions"
+    })
+
     grid_search = GridSearchCV(
         model_pipeline,
         param_grid=param_grid,
@@ -111,7 +145,6 @@ with mlflow.start_run():
     best_model = grid_search.best_estimator_
 
     threshold = 0.45
-
     y_test_pred = (best_model.predict_proba(Xtest)[:, 1] >= threshold).astype(int)
 
     report = classification_report(ytest[target_column], y_test_pred, output_dict=True)
@@ -128,11 +161,13 @@ with mlflow.start_run():
 
     mlflow.log_artifact(model_path, artifact_path="model")
 
-    print("Model logged to remote MLflow")
+    mlflow.sklearn.log_model(best_model, artifact_path="mlflow_model")
+
+    print("Model logged to MLflow")
 
 
 # =========================================================
-# Upload Model to HuggingFace
+# Upload Model to Hugging Face
 # =========================================================
 MODEL_REPO = "raj2261992/predictive_maintenance_model"
 
