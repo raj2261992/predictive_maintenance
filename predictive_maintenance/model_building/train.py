@@ -40,7 +40,7 @@ mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 EXPERIMENT_NAME = "predictive-maintenance-engine-condition"
 mlflow.set_experiment(EXPERIMENT_NAME)
 
-mlflow.sklearn.autolog(log_models=False)
+# mlflow.sklearn.autolog(log_models=False)
 
 
 # =========================================================
@@ -100,12 +100,12 @@ xgb_model = xgb.XGBClassifier(
 )
 
 param_grid = {
-    "xgbclassifier__n_estimators": [50, 100],
-    "xgbclassifier__max_depth": [3, 4],
-    "xgbclassifier__learning_rate": [0.05, 0.1],
-    "xgbclassifier__subsample": [0.8],
-    "xgbclassifier__colsample_bytree": [0.7],
-    "xgbclassifier__reg_lambda": [1.0]
+    "xgbclassifier__n_estimators": [50, 100, 150],
+    "xgbclassifier__max_depth": [2, 3, 4],
+    "xgbclassifier__learning_rate": [0.01, 0.05, 0.1],
+    "xgbclassifier__subsample": [0.7, 0.8, 0.9],
+    "xgbclassifier__colsample_bytree": [0.6, 0.7, 0.8],
+    "xgbclassifier__reg_lambda": [0.5, 1.0]
 }
 
 model_pipeline = make_pipeline(preprocessor, xgb_model)
