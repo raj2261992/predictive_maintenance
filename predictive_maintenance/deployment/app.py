@@ -5,7 +5,7 @@ import joblib
 # ----------------------------------------------------
 # Load trained model + scaler
 # ----------------------------------------------------
-MODEL_PATH = "model.joblib"        # change if different
+MODEL_PATH = "engine_condition_xgboost_v1.joblib"        # change if different
 SCALER_PATH = "scaler.joblib"      # optional
 
 model = joblib.load(MODEL_PATH)
